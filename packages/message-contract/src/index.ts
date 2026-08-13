@@ -1,0 +1,121 @@
+/**
+ * Shared postMessage contract between the Host App and the Data App.
+ * Both sides import this package directly — neither side guesses at the other's shape.
+ */
+
+export const CONTRACT_VERSION = 1 as const;
+
+export interface Album {
+  id: string;
+  title: string;
+  description: string | null;
+  coverUrl: string | null;
+  imageCount: number;
+}
+
+export interface ImgurImage {
+  id: string;
+  url: string;
+  title: string | null;
+  description: string | null;
+  width: number;
+  height: number;
+  type: string;
+}
+
+/** Request payload shape per request type. Add a new key here to add a capability. */
+interface RequestPayloadMap {
+  SEARCH_ALBUMS: { query: string };
+  GET_ALBUM_IMAGES: { albumId: string };
+}
+
+/** Successful response data shape per request type. */
+interface ResponseDataMap {
+  SEARCH_ALBUMS: { albums: Album[] };
+  GET_ALBUM_IMAGES: { images: ImgurImage[] };
+}
+
+export type DataAppRequestType = keyof RequestPayloadMap;
+
+export type DataAppRequest<T extends DataAppRequestType = DataAppRequestType> = {
+  [K in T]: {
+    version: typeof CONTRACT_VERSION;
+    id: string;
+    type: K;
+    payload: RequestPayloadMap[K];
+  };
+}[T];
+
+export type DataAppSuccessResponse<T extends DataAppRequestType = DataAppRequestType> = {
+  [K in T]: {
+    version: typeof CONTRACT_VERSION;
+    id: string;
+    type: K;
+    ok: true;
+    data: ResponseDataMap[K];
+  };
+}[T];
+
+export type DataAppErrorCode =
+  | 'NETWORK_ERROR' // fetch to Imgur failed outright (offline, DNS, etc.)
+  | 'IMGUR_ERROR' // Imgur responded with a non-success status or malformed body
+  | 'TIMEOUT' // the Imgur call (Data App side) or the round trip (Host App side) took too long
+  | 'INVALID_REQUEST' // payload didn't match the contract
+  | 'UNKNOWN';
+
+export interface DataAppError {
+  code: DataAppErrorCode;
+  message: string;
+}
+
+export interface DataAppErrorResponse {
+  version: typeof CONTRACT_VERSION;
+  id: string;
+  type: DataAppRequestType;
+  ok: false;
+  error: DataAppError;
+}
+
+export type DataAppResponse<T extends DataAppRequestType = DataAppRequestType> =
+  | DataAppSuccessResponse<T>
+  | DataAppErrorResponse;
+
+const REQUEST_TYPES: readonly DataAppRequestType[] = ['SEARCH_ALBUMS', 'GET_ALBUM_IMAGES'];
+
+/** Runtime guard — the Data App must not trust that a `message` event payload matches the contract. */
+export function isDataAppRequest(value: unknown): value is DataAppRequest {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    v.version === CONTRACT_VERSION &&
+    typeof v.id === 'string' &&
+    typeof v.type === 'string' &&
+    REQUEST_TYPES.includes(v.type as DataAppRequestType) &&
+    typeof v.payload === 'object' &&
+    v.payload !== null
+  );
+}
+
+/** Runtime guard — the Host App must not trust that a `message` event payload matches the contract. */
+export function isDataAppResponse(value: unknown): value is DataAppResponse {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  if (v.version !== CONTRACT_VERSION || typeof v.id !== 'string' || typeof v.ok !== 'boolean') {
+    return false;
+  }
+  return v.ok ? typeof v.data === 'object' && v.data !== null : typeof v.error === 'object' && v.error !== null;
+}
+
+export function createErrorResponse(
+  request: Pick<DataAppRequest, 'id' | 'type'>,
+  code: DataAppErrorCode,
+  message: string,
+): DataAppErrorResponse {
+  return {
+    version: CONTRACT_VERSION,
+    id: request.id,
+    type: request.type,
+    ok: false,
+    error: { code, message },
+  };
+}
