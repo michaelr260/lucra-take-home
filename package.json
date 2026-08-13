@@ -1,0 +1,22 @@
+{
+  "name": "imgur-postmessage-exercise",
+  "private": true,
+  "version": "0.0.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n data-app,host-app -c blue,green \"npm run dev -w apps/data-app\" \"npm run dev -w apps/host-app\"",
+    "build": "npm run build -w packages/message-contract && npm run build -w apps/data-app && npm run build -w apps/host-app",
+    "test": "npm run test -w apps/data-app && npm run test -w apps/host-app",
+    "typecheck": "npm run typecheck -w packages/message-contract && npm run typecheck -w apps/data-app && npm run typecheck -w apps/host-app"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.2"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
+  }
+}
