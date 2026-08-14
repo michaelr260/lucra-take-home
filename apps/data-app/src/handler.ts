@@ -6,6 +6,10 @@ import {
 } from '@exercise/message-contract';
 import { getAlbumImages, ImgurRequestError, searchAlbums } from './imgur';
 
+export function isTrustedOrigin(origin: string, allowedOrigin: string): boolean {
+  return origin === allowedOrigin;
+}
+
 /** Turns an untrusted `message` event payload into a typed response. Never throws. */
 export async function handleRequest(payload: unknown): Promise<DataAppResponse | null> {
   if (!isDataAppRequest(payload)) {
