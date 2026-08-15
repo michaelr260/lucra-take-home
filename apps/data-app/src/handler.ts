@@ -5,6 +5,7 @@ import {
   type DataAppResponse,
 } from '@exercise/message-contract';
 import { getAlbumImages, ImgurRequestError, searchAlbums } from './imgur';
+import { withCache } from './cache';
 
 export function isTrustedOrigin(origin: string, allowedOrigin: string): boolean {
   return origin === allowedOrigin;
@@ -23,11 +24,15 @@ export async function handleRequest(payload: unknown): Promise<DataAppResponse |
   try {
     switch (request.type) {
       case 'SEARCH_ALBUMS': {
-        const albums = await searchAlbums(request.payload.query);
+        const albums = await withCache(`SEARCH_ALBUMS:${request.payload.query}`, () =>
+          searchAlbums(request.payload.query),
+        );
         return { version: request.version, id: request.id, type: request.type, ok: true, data: { albums } };
       }
       case 'GET_ALBUM_IMAGES': {
-        const images = await getAlbumImages(request.payload.albumId);
+        const images = await withCache(`GET_ALBUM_IMAGES:${request.payload.albumId}`, () =>
+          getAlbumImages(request.payload.albumId),
+        );
         return { version: request.version, id: request.id, type: request.type, ok: true, data: { images } };
       }
       default: {
