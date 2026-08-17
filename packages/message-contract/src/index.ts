@@ -81,24 +81,54 @@ export type DataAppResponse<T extends DataAppRequestType = DataAppRequestType> =
   | DataAppErrorResponse;
 
 const REQUEST_TYPES: readonly DataAppRequestType[] = ['SEARCH_ALBUMS', 'GET_ALBUM_IMAGES'];
+const MAX_REQUEST_ID_LENGTH = 128;
+const MAX_SEARCH_QUERY_LENGTH = 200;
+const MAX_ALBUM_ID_LENGTH = 32;
+const IMGUR_ALBUM_ID_PATTERN = /^[A-Za-z0-9]+$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isNonEmptyBoundedString(value: unknown, maxLength: number): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= maxLength;
+}
+
+function hasOnlyKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  return Object.keys(value).every((key) => keys.includes(key));
+}
+
+function isRequestPayload(type: DataAppRequestType, payload: unknown): boolean {
+  if (!isRecord(payload)) return false;
+
+  switch (type) {
+    case 'SEARCH_ALBUMS':
+      return hasOnlyKeys(payload, ['query']) && isNonEmptyBoundedString(payload.query, MAX_SEARCH_QUERY_LENGTH);
+    case 'GET_ALBUM_IMAGES':
+      return (
+        hasOnlyKeys(payload, ['albumId']) &&
+        isNonEmptyBoundedString(payload.albumId, MAX_ALBUM_ID_LENGTH) &&
+        IMGUR_ALBUM_ID_PATTERN.test(payload.albumId)
+      );
+    default: {
+      const _exhaustive: never = type;
+      return _exhaustive;
+    }
+  }
+}
 
 /** Runtime guard — the Data App must not trust that a `message` event payload matches the contract. */
 export function isDataAppRequest(value: unknown): value is DataAppRequest {
-  if (typeof value !== 'object' || value === null) return false;
-  const v = value as Record<string, unknown>;
-  return (
-    v.version === CONTRACT_VERSION &&
-    typeof v.id === 'string' &&
-    typeof v.type === 'string' &&
-    REQUEST_TYPES.includes(v.type as DataAppRequestType) &&
-    typeof v.payload === 'object' &&
-    v.payload !== null
-  );
+  if (!isRecord(value)) return false;
+  if (value.version !== CONTRACT_VERSION || !isNonEmptyBoundedString(value.id, MAX_REQUEST_ID_LENGTH)) return false;
+  if (typeof value.type !== 'string' || !REQUEST_TYPES.includes(value.type as DataAppRequestType)) return false;
+
+  return isRequestPayload(value.type as DataAppRequestType, value.payload);
 }
 
 /** Runtime guard — the Host App must not trust that a `message` event payload matches the contract. */
 export function isDataAppResponse(value: unknown): value is DataAppResponse {
-  if (typeof value !== 'object' || value === null) return false;
+  if (!isRecord(value)) return false;
   const v = value as Record<string, unknown>;
   if (v.version !== CONTRACT_VERSION || typeof v.id !== 'string' || typeof v.ok !== 'boolean') {
     return false;

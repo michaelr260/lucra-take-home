@@ -40,6 +40,61 @@ describe('handleRequest', () => {
     await expect(handleRequest({ nonsense: true })).resolves.toBeNull();
   });
 
+  it('rejects malformed request payload fields before calling Imgur', async () => {
+    await expect(
+      handleRequest({
+        version: CONTRACT_VERSION,
+        id: 'req-bad-query',
+        type: 'SEARCH_ALBUMS',
+        payload: { query: 42 },
+      }),
+    ).resolves.toBeNull();
+
+    await expect(
+      handleRequest({
+        version: CONTRACT_VERSION,
+        id: 'req-bad-album',
+        type: 'GET_ALBUM_IMAGES',
+        payload: { albumId: '../secret' },
+      }),
+    ).resolves.toBeNull();
+
+    expect(searchAlbums).not.toHaveBeenCalled();
+    expect(getAlbumImages).not.toHaveBeenCalled();
+  });
+
+  it('rejects empty or oversized request fields', async () => {
+    await expect(
+      handleRequest({
+        version: CONTRACT_VERSION,
+        id: 'req-empty-query',
+        type: 'SEARCH_ALBUMS',
+        payload: { query: '   ' },
+      }),
+    ).resolves.toBeNull();
+
+    await expect(
+      handleRequest({
+        version: CONTRACT_VERSION,
+        id: 'req-large-query',
+        type: 'SEARCH_ALBUMS',
+        payload: { query: 'x'.repeat(201) },
+      }),
+    ).resolves.toBeNull();
+
+    await expect(
+      handleRequest({
+        version: CONTRACT_VERSION,
+        id: 'req-large-album',
+        type: 'GET_ALBUM_IMAGES',
+        payload: { albumId: 'a'.repeat(33) },
+      }),
+    ).resolves.toBeNull();
+
+    expect(searchAlbums).not.toHaveBeenCalled();
+    expect(getAlbumImages).not.toHaveBeenCalled();
+  });
+
   it('returns a typed success response for SEARCH_ALBUMS', async () => {
     vi.mocked(searchAlbums).mockResolvedValue([
       { id: 'a1', title: 'Cats', description: null, coverUrl: null, imageCount: 3 },
