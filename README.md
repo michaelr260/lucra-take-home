@@ -44,6 +44,8 @@ Every request the Host App sends gets exactly one response — success or a type
 - **TanStack Query** in the Host App — `useQuery`'s own `isLoading`/`error`/`data` states are the loading/error states the spec asks for; no hand-rolled request state machine.
 - **TanStack Router** — used per the spec's preference.
 
+See [`DECISIONS_EXPLAINED.md`](DECISIONS_EXPLAINED.md) for a detailed walk-through of every choice in plain English.
+
 ## Security notes
 
 **The Imgur Client ID is not a real secret in this exercise, and that's a deliberate tradeoff, not an oversight.** It lives as a plain constant in `apps/data-app/src/imgur.ts` and ships inside the Data App's client-side JS bundle — anyone can read it straight out of the built output, the same way they could extract a value baked in from an env var at build time. There is no genuine secret-hiding available to a browser-only app at this layer; moving the iframe boundary or renaming the constant wouldn't change that. What the Data App *does* achieve, and what the exercise is actually testing: the Host App never sees the Client ID and never calls Imgur directly, so the credential has exactly one origin that holds it, and the origin boundary is real and enforced.
