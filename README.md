@@ -43,3 +43,9 @@ Every request the Host App sends gets exactly one response — success or a type
 - **Vite** for both apps — fast dev servers on fixed ports, minimal config, no bundler decisions to defend.
 - **TanStack Query** in the Host App — `useQuery`'s own `isLoading`/`error`/`data` states are the loading/error states the spec asks for; no hand-rolled request state machine.
 - **TanStack Router** — used per the spec's preference.
+
+## Security notes
+
+**The Imgur Client ID is not a real secret in this exercise, and that's a deliberate tradeoff, not an oversight.** It lives as a plain constant in `apps/data-app/src/imgur.ts` and ships inside the Data App's client-side JS bundle — anyone can read it straight out of the built output, the same way they could extract a value baked in from an env var at build time. There is no genuine secret-hiding available to a browser-only app at this layer; moving the iframe boundary or renaming the constant wouldn't change that. What the Data App *does* achieve, and what the exercise is actually testing: the Host App never sees the Client ID and never calls Imgur directly, so the credential has exactly one origin that holds it, and the origin boundary is real and enforced.
+
+In a production system, the Client ID (or a real API key/secret) would not ship to any browser at all. It would live server-side — in a secrets manager or a secured environment variable on a backend service — and the "Data App" role in this architecture would move from a client-side iframe to a backend endpoint that proxies the Imgur request, attaching the credential server-side and returning only the typed response. The `postMessage` origin-checking and typed-contract work in this repo would carry over largely unchanged to that design; only the transport between "Host App" and "credential holder" would change from `postMessage`/iframe to an HTTP call.

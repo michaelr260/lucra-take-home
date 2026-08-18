@@ -117,6 +117,24 @@ function isRequestPayload(type: DataAppRequestType, payload: unknown): boolean {
   }
 }
 
+function isResponseData(type: DataAppRequestType, data: unknown): boolean {
+  if (!isRecord(data)) return false;
+  switch (type) {
+    case 'SEARCH_ALBUMS':
+      return Array.isArray((data as any).albums);
+    case 'GET_ALBUM_IMAGES':
+      return Array.isArray((data as any).images);
+    default: {
+      const _exhaustive: never = type;
+      return _exhaustive;
+    }
+  }
+}
+
+function isDataAppErrorShape(value: unknown): value is { code: string; message: string } {
+  return isRecord(value) && typeof (value as any).code === 'string' && typeof (value as any).message === 'string';
+}
+
 /** Runtime guard — the Data App must not trust that a `message` event payload matches the contract. */
 export function isDataAppRequest(value: unknown): value is DataAppRequest {
   if (!isRecord(value)) return false;
@@ -133,7 +151,11 @@ export function isDataAppResponse(value: unknown): value is DataAppResponse {
   if (v.version !== CONTRACT_VERSION || typeof v.id !== 'string' || typeof v.ok !== 'boolean') {
     return false;
   }
-  return v.ok ? typeof v.data === 'object' && v.data !== null : typeof v.error === 'object' && v.error !== null;
+  if (typeof v.type !== 'string' || !REQUEST_TYPES.includes(v.type as DataAppRequestType)) return false;
+
+  return v.ok
+    ? isResponseData(v.type as DataAppRequestType, v.data)
+    : isDataAppErrorShape(v.error);
 }
 
 export function createErrorResponse(

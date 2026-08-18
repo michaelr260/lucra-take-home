@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { CONTRACT_VERSION, type DataAppRequest } from '@exercise/message-contract';
+import { CONTRACT_VERSION, type DataAppErrorCode, type DataAppRequest } from '@exercise/message-contract';
 
 vi.mock('./imgur', () => ({
   searchAlbums: vi.fn(),
@@ -7,7 +7,7 @@ vi.mock('./imgur', () => ({
   ImgurRequestError: class ImgurRequestError extends Error {
     constructor(
       message: string,
-      public readonly kind: 'NETWORK_ERROR' | 'IMGUR_ERROR' | 'TIMEOUT',
+      public readonly kind: DataAppErrorCode,
     ) {
       super(message);
     }
@@ -136,5 +136,20 @@ describe('handleRequest', () => {
     });
 
     expect(response).toMatchObject({ ok: false, error: { code: 'TIMEOUT' } });
+  });
+
+  it('returns a typed error response when Imgur throws an INVALID_REQUEST-kind error', async () => {
+    const error = Object.assign(new ImgurRequestError('bad request', 'NETWORK_ERROR'), { kind: 'INVALID_REQUEST' });
+    vi.mocked(searchAlbums).mockRejectedValue(error);
+    const response = await handleRequest({ ...searchRequest, id: 'req-invalid', payload: { query: 'invalid-case' } });
+
+    expect(response).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+  });
+
+  it('returns an UNKNOWN error response when a non-ImgurRequestError is thrown', async () => {
+    vi.mocked(searchAlbums).mockRejectedValue(new Error('boom'));
+    const response = await handleRequest({ ...searchRequest, id: 'req-unknown', payload: { query: 'unknown-case' } });
+
+    expect(response).toMatchObject({ ok: false, error: { code: 'UNKNOWN', message: 'boom' } });
   });
 });

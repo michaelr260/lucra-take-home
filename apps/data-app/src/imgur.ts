@@ -50,6 +50,13 @@ async function imgurFetch(path: string): Promise<unknown> {
   return body.data;
 }
 
+function assertImgurArray(data: unknown): unknown[] {
+  if (!Array.isArray(data)) {
+    throw new ImgurRequestError('Imgur returned an unexpected response shape', 'IMGUR_ERROR');
+  }
+  return data;
+}
+
 interface ImgurGalleryAlbumItem {
   id: string;
   title: string;
@@ -59,9 +66,10 @@ interface ImgurGalleryAlbumItem {
 }
 
 export async function searchAlbums(query: string): Promise<Album[]> {
-  const data = (await imgurFetch(
+  const raw = await imgurFetch(
     `/gallery/search?q_all=${encodeURIComponent(query)}&q_type=album`,
-  )) as ImgurGalleryAlbumItem[];
+  );
+  const data = assertImgurArray(raw) as ImgurGalleryAlbumItem[];
 
   return data.map((item) => ({
     id: item.id,
@@ -83,7 +91,8 @@ interface ImgurAlbumImageItem {
 }
 
 export async function getAlbumImages(albumId: string): Promise<ImgurImage[]> {
-  const data = (await imgurFetch(`/album/${encodeURIComponent(albumId)}/images`)) as ImgurAlbumImageItem[];
+  const raw = await imgurFetch(`/album/${encodeURIComponent(albumId)}/images`);
+  const data = assertImgurArray(raw) as ImgurAlbumImageItem[];
 
   return data.map((item) => ({
     id: item.id,

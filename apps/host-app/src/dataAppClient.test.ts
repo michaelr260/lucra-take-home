@@ -77,4 +77,37 @@ describe('dataAppClient', () => {
     await assertion;
     vi.useRealTimers();
   });
+
+  it('ignores a response with missing or malformed data field', async () => {
+    const frame = fakeFrameWindow();
+    registerFrameWindow(frame);
+
+    const resultPromise = getAlbumImages('a1');
+    await vi.waitFor(() => expect(frame.postMessage).toHaveBeenCalled());
+    const [sentRequest] = (frame.postMessage as ReturnType<typeof vi.fn>).mock.calls[0] as [{ id: string }];
+
+    // Send a malformed response: missing `images` array
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'http://localhost:5174',
+        data: {
+          version: CONTRACT_VERSION,
+          id: sentRequest.id,
+          type: 'GET_ALBUM_IMAGES',
+          ok: true,
+          data: { /* missing images field */ },
+        },
+      }),
+    );
+
+    // The malformed message must not resolve the promise; confirm via a real reply next.
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'http://localhost:5174',
+        data: { version: CONTRACT_VERSION, id: sentRequest.id, type: 'GET_ALBUM_IMAGES', ok: true, data: { images: [] } },
+      }),
+    );
+
+    await expect(resultPromise).resolves.toEqual([]);
+  });
 });
